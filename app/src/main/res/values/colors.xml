@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="purple_500">#7C4DFF</color>
+    <color name="purple_700">#5E35B1</color>
+    <color name="pink">#FF6E9C</color>
+    <color name="launcher_background">#1B1B2F</color>
+    <color name="card_bg">#EB141428</color>
+    <color name="circle_bg">#E6DEFF</color>
+</resources>
