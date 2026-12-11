@@ -7,7 +7,7 @@ import java.net.URLEncoder
 
 /**
  * Habla con la API pública de Deezer (gratis, no necesita cuenta ni clave).
- * Se usa para completar año / disco / portada y para buscar artistas parecidos.
+ * Se usa para completar año / disco / portada / género / ritmo y para buscar artistas parecidos.
  */
 object DeezerApi {
 
@@ -16,7 +16,9 @@ object DeezerApi {
         val artistName: String?,
         val album: String?,
         val year: String?,
-        val coverUrl: String?
+        val coverUrl: String?,
+        val genres: List<String>,
+        val bpm: Int
     )
 
     data class Artist(val id: Long, val name: String, val pictureUrl: String?)
@@ -26,7 +28,7 @@ object DeezerApi {
             val conn = URL(url).openConnection() as HttpURLConnection
             conn.connectTimeout = 8000
             conn.readTimeout = 8000
-            conn.setRequestProperty("User-Agent", "MascotaMusical/1.0")
+            conn.setRequestProperty("User-Agent", "MascotaMusical/2.0")
             try {
                 if (conn.responseCode != 200) null
                 else JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -45,7 +47,7 @@ object DeezerApi {
             ?.optJSONObject(0)
     }
 
-    /** Busca la canción y devuelve álbum, año, portada e id del artista. */
+    /** Busca la canción y devuelve álbum, año, portada, géneros, ritmo e id del artista. */
     fun lookupTrack(artist: String, title: String): TrackInfo? {
         val a = artist.replace("\"", " ").trim()
         val t = title.replace("\"", " ").trim()
@@ -58,21 +60,35 @@ object DeezerApi {
         val artistObj = item.optJSONObject("artist")
         val albumObj = item.optJSONObject("album")
         val albumId = albumObj?.optLong("id") ?: 0L
+        val trackId = item.optLong("id")
 
-        var year: String? = null
-        if (albumId > 0) {
-            year = getJson("https://api.deezer.com/album/$albumId")
-                ?.optString("release_date")
-                ?.take(4)
-                ?.takeIf { it.length == 4 && it != "0000" && it.all(Char::isDigit) }
+        val albumJson = if (albumId > 0) getJson("https://api.deezer.com/album/$albumId") else null
+
+        val year = albumJson?.optString("release_date")
+            ?.take(4)
+            ?.takeIf { it.length == 4 && it != "0000" && it.all(Char::isDigit) }
+
+        val genres = mutableListOf<String>()
+        val genreArr = albumJson?.optJSONObject("genres")?.optJSONArray("data")
+        if (genreArr != null) {
+            for (i in 0 until genreArr.length()) {
+                genreArr.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() }
+                    ?.let { genres.add(it) }
+            }
         }
+
+        val bpm = if (trackId > 0) {
+            getJson("https://api.deezer.com/track/$trackId")?.optDouble("bpm", 0.0)?.toInt() ?: 0
+        } else 0
 
         return TrackInfo(
             artistId = artistObj?.optLong("id") ?: 0L,
             artistName = artistObj?.optString("name")?.takeIf { it.isNotBlank() },
             album = albumObj?.optString("title")?.takeIf { it.isNotBlank() },
             year = year,
-            coverUrl = albumObj?.optString("cover_big")?.takeIf { it.isNotBlank() }
+            coverUrl = albumObj?.optString("cover_big")?.takeIf { it.isNotBlank() },
+            genres = genres,
+            bpm = bpm
         )
     }
 

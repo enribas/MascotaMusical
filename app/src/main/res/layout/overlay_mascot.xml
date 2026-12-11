@@ -40,7 +40,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:gravity="center"
-            android:textColor="#D9D2FF"
+            android:textColor="#E6E0FF"
             android:textSize="14sp" />
 
         <TextView
@@ -60,5 +60,55 @@
             android:gravity="center"
             android:textColor="#FFFFFF"
             android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/tvMood"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="italic" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnPrev"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_round_btn"
+                android:contentDescription="Canción anterior"
+                android:src="@drawable/ic_prev"
+                android:tint="#FFFFFF" />
+
+            <View
+                android:layout_width="28dp"
+                android:layout_height="1dp" />
+
+            <ImageButton
+                android:id="@+id/btnNext"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:background="@drawable/bg_round_btn"
+                android:contentDescription="Canción siguiente"
+                android:src="@drawable/ic_next"
+                android:tint="#FFFFFF" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:alpha="0.6"
+            android:gravity="center"
+            android:text="Tocá el disco: pausa · Girá el disco: adelantar o retroceder"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>

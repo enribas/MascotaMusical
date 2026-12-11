@@ -9,17 +9,32 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.animation.LinearInterpolator
+import kotlin.math.atan2
+import kotlin.math.hypot
 import kotlin.math.min
 
-/** Un disco de vinilo con la portada en el centro que gira mientras suena la música. */
+/**
+ * Un disco de vinilo con la portada en el centro que gira mientras suena la música.
+ * - Tocarlo: pausa / play.
+ * - Girarlo con el dedo hacia adelante (sentido del reloj): canción siguiente.
+ * - Girarlo hacia atrás: canción anterior.
+ */
 class DiscView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
 ) : View(context, attrs) {
 
+    var onTap: (() -> Unit)? = null
+    var onNext: (() -> Unit)? = null
+    var onPrevious: (() -> Unit)? = null
+
     private var angle = 0f
+    private var manual = 0f
     private var shader: BitmapShader? = null
 
     var cover: Bitmap? = null
@@ -73,6 +88,73 @@ class DiscView @JvmOverloads constructor(
         shader = null
     }
 
+    // ---------- Gestos ----------
+
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var downX = 0f
+    private var downY = 0f
+    private var lastAngle = 0f
+    private var accumulated = 0f
+    private var moved = false
+    private var fired = false
+
+    private fun angleOf(x: Float, y: Float): Float =
+        Math.toDegrees(atan2((y - height / 2f).toDouble(), (x - width / 2f).toDouble())).toFloat()
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
+                downX = e.x
+                downY = e.y
+                lastAngle = angleOf(e.x, e.y)
+                accumulated = 0f
+                moved = false
+                fired = false
+                return true
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val a = angleOf(e.x, e.y)
+                var d = a - lastAngle
+                if (d > 180f) d -= 360f
+                if (d < -180f) d += 360f
+                lastAngle = a
+                if (hypot(e.x - downX, e.y - downY) > slop) moved = true
+                if (moved) {
+                    manual += d
+                    accumulated += d
+                    invalidate()
+                    if (!fired && accumulated >= 60f) {
+                        fired = true
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onNext?.invoke()
+                    } else if (!fired && accumulated <= -60f) {
+                        fired = true
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onPrevious?.invoke()
+                    }
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!moved) {
+                    performClick()
+                    onTap?.invoke()
+                }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> return true
+        }
+        return super.onTouchEvent(e)
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
+    // ---------- Dibujo ----------
+
     private fun buildShader(bmp: Bitmap, cx: Float, cy: Float, coverR: Float): BitmapShader {
         val sh = BitmapShader(bmp, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
         val scale = (coverR * 2f) / min(bmp.width, bmp.height).toFloat()
@@ -90,7 +172,7 @@ class DiscView @JvmOverloads constructor(
         val coverR = r * 0.62f
 
         canvas.save()
-        canvas.rotate(angle, cx, cy)
+        canvas.rotate(angle + manual, cx, cy)
 
         canvas.drawCircle(cx, cy, r, vinylP)
 

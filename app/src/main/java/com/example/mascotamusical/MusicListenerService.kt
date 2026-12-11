@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -25,6 +26,7 @@ class MusicListenerService : NotificationListenerService() {
     private var sessionManager: MediaSessionManager? = null
     private var controllers: List<MediaController> = emptyList()
     private var enrichJob: Job? = null
+    private var logJob: Job? = null
 
     private val callback = object : MediaController.Callback() {
         override fun onMetadataChanged(metadata: MediaMetadata?) = refresh()
@@ -64,6 +66,7 @@ class MusicListenerService : NotificationListenerService() {
     private fun cleanup() {
         controllers.forEach { it.unregisterCallback(callback) }
         controllers = emptyList()
+        PlayerControl.controller = null
         sessionManager?.removeOnActiveSessionsChangedListener(sessionsListener)
         sessionManager = null
     }
@@ -78,6 +81,8 @@ class MusicListenerService : NotificationListenerService() {
     private fun refresh() {
         val controller = controllers.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
             ?: controllers.firstOrNull { it.metadata != null }
+        PlayerControl.controller = controller
+
         val md = controller?.metadata
         if (controller == null || md == null) {
             NowPlayingStore.set(null)
@@ -120,6 +125,7 @@ class MusicListenerService : NotificationListenerService() {
         // Canción nueva: mostramos lo que da el celular y completamos con Deezer
         NowPlayingStore.set(Song(title, artist, album, phoneYear, cover, playing))
         enrich(title, artist)
+        scheduleLog(title, artist)
     }
 
     private fun enrich(title: String, artist: String) {
@@ -144,9 +150,26 @@ class MusicListenerService : NotificationListenerService() {
                 current.copy(
                     album = current.album.ifBlank { info.album ?: "" },
                     year = current.year ?: info.year,
-                    cover = cover ?: current.cover
+                    cover = cover ?: current.cover,
+                    genres = info.genres,
+                    bpm = info.bpm
                 )
             )
+        }
+    }
+
+    /** Si la canción sigue sonando a los 30 segundos, la anotamos en el diario de reproducciones. */
+    private fun scheduleLog(title: String, artist: String) {
+        logJob?.cancel()
+        logJob = scope.launch {
+            delay(30_000)
+            val cur = NowPlayingStore.current() ?: return@launch
+            if (cur.title == title && cur.artist == artist && cur.playing) {
+                withContext(Dispatchers.IO) {
+                    PlayDb.get(applicationContext)
+                        .add(cur.title, cur.artist, cur.album, cur.genres, cur.mood.name)
+                }
+            }
         }
     }
 }

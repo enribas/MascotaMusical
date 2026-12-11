@@ -11,8 +11,12 @@ data class Song(
     val album: String,
     val year: String?,
     val cover: Bitmap?,
-    val playing: Boolean
-)
+    val playing: Boolean,
+    val genres: List<String> = emptyList(),
+    val bpm: Int = 0
+) {
+    val mood: Mood get() = MoodClassifier.classify(genres, bpm)
+}
 
 /** Guarda la canción actual para que la mascota la pueda mostrar. */
 object NowPlayingStore {
